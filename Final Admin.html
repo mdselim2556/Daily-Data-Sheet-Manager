@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>📅 Daily Data Sheet Manager</title>
+    <!-- XLSX CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        body {
+            background-color: #121212;
+            padding: 16px 10px;
+            color: #e0e0e0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+        }
+        .container {
+            max-width: 1100px;
+            width: 100%;
+            background: #1e1e1e;
+            padding: 20px 16px;
+            border-radius: 16px;
+            border: 1px solid #d4af37;
+            box-shadow: 0 4px 25px rgba(212, 175, 55, 0.15);
+        }
+        h2 {
+            text-align: center;
+            color: #d4af37;
+            font-size: clamp(22px, 5vw, 30px);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+        .sub-title {
+            text-align: center;
+            color: #b3b3b3;
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+        .sub-title span {
+            color: #d4af37;
+            font-weight: bold;
+        }
+        .form-group {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        input, select {
+            padding: 12px 14px;
+            background-color: #2b2b2b;
+            border: 1px solid #444;
+            border-radius: 8px;
+            font-size: 14px;
+            color: #fff;
+            outline: none;
+            transition: 0.25s ease;
+            width: 100%;
+        }
+        input:focus, select:focus {
+            border-color: #d4af37;
+            box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.25);
+        }
+        select option {
+            background: #2b2b2b;
+        }
+        .optional-tag {
+            color: #888;
+            font-size: 12px;
+            font-weight: normal;
+            margin-left: 4px;
+        }
+        .btn-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        button {
+            padding: 12px 18px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            flex: 1 1 auto;
+        }
+        .btn-add {
+            background: linear-gradient(135deg, #d4af37, #aa7c11);
+            color: #121212;
+            flex: 2;
+            min-width: 120px;
+        }
+        .btn-add:hover {
+            background: linear-gradient(135deg, #f3e5ab, #d4af37);
+            box-shadow: 0 0 12px rgba(212, 175, 55, 0.4);
+            transform: scale(1.02);
+        }
+        .btn-export {
+            background-color: #2b2b2b;
+            color: #d4af37;
+            border: 1px solid #d4af37;
+            min-width: 100px;
+        }
+        .btn-export:hover {
+            background-color: #d4af37;
+            color: #121212;
+        }
+        .btn-sync {
+            background-color: #1a3a5c;
+            color: #8bb8f0;
+            border: 1px solid #4a7a9c;
+            min-width: 90px;
+        }
+        .btn-sync:hover {
+            background-color: #2a5a7c;
+            color: #fff;
+        }
+        .btn-group-download {
+            background-color: #2d4a2d;
+            color: #8bc98b;
+            border: 1px solid #4a7a4a;
+            min-width: 130px;
+        }
+        .btn-group-download:hover {
+            background-color: #3a6a3a;
+            color: #fff;
+        }
+        .table-responsive {
+            overflow-x: auto;
+            border-radius: 10px;
+            border: 1px solid #2a2a2a;
+            margin-top: 6px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #1e1e1e;
+            min-width: 700px;
+        }
+        th, td {
+            padding: 12px 10px;
+            text-align: left;
+            border-bottom: 1px solid #2d2d2d;
+            font-size: 14px;
+        }
+        th {
+            background-color: #252525;
+            color: #d4af37;
+            font-weight: 600;
+            border-bottom: 2px solid #d4af37;
+            white-space: nowrap;
+            position: sticky;
+            top: 0;
+            z-index: 2;
+        }
+        .col-username {
+            color: #ffe066;
+            font-weight: 500;
+            cursor: pointer;
+            word-break: break-word;
+        }
+        .col-password {
+            color: #82aaff;
+            cursor: pointer;
+            word-break: break-word;
+        }
+        .col-auth {
+            color: #c3e88d;
+            font-weight: 600;
+            cursor: pointer;
+            word-break: break-word;
+        }
+        .col-subject {
+            color: #f0a0f0;
+            cursor: pointer;
+            word-break: break-word;
+        }
+        .col-username:hover, .col-password:hover, .col-auth:hover, .col-subject:hover {
+            opacity: 0.7;
+            text-shadow: 0 0 6px rgba(255,255,255,0.15);
+        }
+        .col-date {
+            color: #ffab91;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+        tr:hover {
+            background-color: #282828;
+        }
+        .btn-delete {
+            background-color: #cf6679;
+            color: #121212;
+            padding: 5px 14px;
+            font-size: 12px;
+            border-radius: 6px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            transition: 0.2s;
+            white-space: nowrap;
+        }
+        .btn-delete:hover {
+            background-color: #e57373;
+            box-shadow: 0 0 10px rgba(207, 102, 121, 0.3);
+            transform: scale(1.05);
+        }
+        .no-data {
+            text-align: center;
+            color: #777;
+            padding: 30px 10px;
+            font-style: italic;
+        }
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 14px;
+            font-size: 13px;
+            color: #aaa;
+            border-top: 1px solid #2a2a2a;
+            padding-top: 14px;
+        }
+        .sync-status {
+            color: #8bb8f0;
+        }
+        .count {
+            color: #d4af37;
+        }
+        .date-filter {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+            background: #252525;
+            padding: 10px 14px;
+            border-radius: 10px;
+        }
+        .date-filter label {
+            color: #ccc;
+            font-weight: 500;
+            font-size: 14px;
+        }
+        .date-filter input {
+            background: #1e1e1e;
+            border: 1px solid #444;
+            padding: 8px 12px;
+            border-radius: 6px;
+            color: #fff;
+            width: auto;
+            flex: 1;
+            min-width: 140px;
+        }
+        .date-filter button {
+            padding: 8px 16px;
+            background: #2b2b2b;
+            border: 1px solid #d4af37;
+            color: #d4af37;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 13px;
+            transition: 0.2s;
+        }
+        .date-filter button:hover {
+            background: #d4af37;
+            color: #121212;
+        }
+        .badge-today {
+            background: #d4af37;
+            color: #121212;
+            padding: 2px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        @media (max-width: 600px) {
+            .container { padding: 12px 8px; }
+            .btn-container { flex-direction: column; }
+            .btn-add, .btn-export, .btn-sync, .btn-group-download { flex: 1; width: 100%; }
+            th, td { padding: 10px 6px; font-size: 13px; }
+            .date-filter { flex-direction: column; align-items: stretch; }
+            .date-filter input { min-width: auto; }
+            .form-group { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>📅 Daily Data Sheet Manager</h2>
+    <div class="sub-title"> যোগাযোগ: <span>01540359826</span> &nbsp;|&nbsp; <span class="badge-today" id="todayBadge">Today</span></div>
+
+    <!-- DATE FILTER -->
+    <div class="date-filter">
+        <label for="filterDate">📆 তারিখ ফিল্টার:</label>
+        <input type="date" id="filterDate">
+        <button id="clearFilterBtn">✖ Clear</button>
+        <span style="color:#aaa;font-size:13px;" id="filterInfo">সব ডাটা দেখাচ্ছে</span>
+    </div>
+
+    <!-- INPUT FORM -->
+    <div class="form-group">
+        <input type="text" id="subject" placeholder="📂 Subject/Buyer (Optional)">
+        <input type="text" id="username" placeholder="👤 User Name" required>
+        <input type="text" id="password" placeholder="🔑 Password" required>
+        <input type="text" id="authCode" placeholder="🔐 Authentication Code" required>
+    </div>
+
+    <div class="btn-container">
+        <button class="btn-add" id="addBtn">➕ Add Data</button>
+        <button class="btn-export" id="exportBtn">📥 Export All</button>
+        <button class="btn-group-download" id="exportGroupBtn">📅 Download by Date</button>
+        <button class="btn-sync" id="syncBtn">🔄 Sync</button>
+    </div>
+
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>📅 Date</th>
+                    <th>📂 Subject/Buyer</th>
+                    <th>👤 User Name</th>
+                    <th>🔑 Password</th>
+                    <th>🔐 Auth Code</th>
+                    <th style="text-align:center;">Action</th>
+                </tr>
+            </thead>
+            <tbody id="dataTableBody">
+                <!-- dynamic -->
+            </tbody>
+        </table>
+    </div>
+
+    <div class="status-bar">
+        <span class="sync-status" id="syncStatus">🔴 Offline</span>
+        <span class="count" id="rowCount">0 items</span>
+    </div>
+</div>
+
+<script>
+(function() {
+    "use strict";
+
+    // ============================================================
+    // 1. FIREBASE CONFIG (Replace with your own)
+    // ============================================================
+    const firebaseConfig = {
+        apiKey: "AIzaSyCspEBKiw9kP4y61etrse8_A5Eo8ZKFnMI",
+        authDomain: "data-sheet-manager.firebaseapp.com",
+        projectId: "data-sheet-manager",
+        storageBucket: "data-sheet-manager.firebasestorage.app",
+        messagingSenderId: "636665108249",
+        appId: "1:636665108249:web:64f588c21afa6814869788",
+        measurementId: "G-83BV9SFZZD"
+    };
+
+    let firebaseApp, database;
+    let isFirebaseReady = false;
+    try {
+        firebaseApp = firebase.initializeApp(firebaseConfig);
+        database = firebase.database();
+        isFirebaseReady = true;
+        console.log("🔥 Firebase ready");
+    } catch(e) {
+        console.warn("Firebase init failed:", e.message);
+    }
+
+    // ============================================================
+    // 2. DOM REFS
+    // ============================================================
+    const subjectInput = document.getElementById('subject');
+    const usernameInput = document.getElementById('username');
+    const passwordInput = document.getElementById('password');
+    const authCodeInput = document.getElementById('authCode');
+    const tableBody = document.getElementById('dataTableBody');
+    const addBtn = document.getElementById('addBtn');
+    const exportBtn = document.getElementById('exportBtn');
+    const exportGroupBtn = document.getElementById('exportGroupBtn');
+    const syncBtn = document.getElementById('syncBtn');
+    const syncStatus = document.getElementById('syncStatus');
+    const rowCount = document.getElementById('rowCount');
+    const filterDateInput = document.getElementById('filterDate');
+    const clearFilterBtn = document.getElementById('clearFilterBtn');
+    const filterInfo = document.getElementById('filterInfo');
+    const todayBadge = document.getElementById('todayBadge');
+
+    const STORAGE_KEY = 'dailySheetData';
+    const DRAFT_KEY = 'inputDrafts';
+
+    // ============================================================
+    // 3. HELPERS
+    // ============================================================
+    function getToday() {
+        const d = new Date();
+        return d.getFullYear() + '-' + 
+               String(d.getMonth()+1).padStart(2,'0') + '-' + 
+               String(d.getDate()).padStart(2,'0');
+    }
+
+    function getLocalData() {
+        try {
+            return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+        } catch(_) { return []; }
+    }
+
+    function setLocalData(data) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        updateRowCount(data.length);
+    }
+
+    function updateRowCount(count) {
+        rowCount.textContent = count + ' items';
+    }
+
+    function escapeHtml(text) {
+        if (!text) return '';
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    // ============================================================
+    // 4. RENDER TABLE (with date filter)
+    // ============================================================
+    function renderTable() {
+        const allData = getLocalData();
+        const filterDate = filterDateInput.value;
+        let filtered = allData;
+
+        if (filterDate) {
+            filtered = allData.filter(item => item.date === filterDate);
+            filterInfo.textContent = `📆 ${filterDate} (${filtered.length} items)`;
+        } else {
+            filterInfo.textContent = '📋 সব ডাটা দেখাচ্ছে';
+        }
+
+        if (filtered.length === 0) {
+            tableBody.innerHTML = `<tr><td colspan="7" class="no-data">📭 কোনো ডাটা নেই। নতুন ডাটা যোগ করুন।</td></tr>`;
+            updateRowCount(allData.length);
+            return;
+        }
+
+        let html = '';
+        filtered.forEach((item, idx) => {
+            const subject = escapeHtml(item.subject || '');
+            const username = escapeHtml(item.username || '');
+            const password = escapeHtml(item.password || '');
+            const auth = escapeHtml(item.authCode || '');
+            const date = escapeHtml(item.date || getToday());
+            const realIndex = allData.indexOf(item);
+            html += `
+                <tr>
+                    <td>${idx + 1}</td>
+                    <td class="col-date">${date}</td>
+                    <td class="col-subject" data-copy="${subject}" onclick="window.copyCell(this)" title="ক্লিক করে কপি করুন">${subject || '—'}</td>
+                    <td class="col-username" data-copy="${username}" onclick="window.copyCell(this)" title="ক্লিক করে কপি করুন">${username}</td>
+                    <td class="col-password" data-copy="${password}" onclick="window.copyCell(this)" title="ক্লিক করে কপি করুন">${password}</td>
+                    <td class="col-auth" data-copy="${auth}" onclick="window.copyCell(this)" title="ক্লিক করে কপি করুন">${auth}</td>
+                    <td style="text-align:center;"><button class="btn-delete" data-index="${realIndex}">🗑️ Delete</button></td>
+                </tr>
+            `;
+        });
+        tableBody.innerHTML = html;
+        updateRowCount(allData.length);
+
+        document.querySelectorAll('.btn-delete').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const index = parseInt(this.getAttribute('data-index'), 10);
+                if (isNaN(index)) return;
+                if (confirm('আপনি কি এই ডাটাটি ডিলিট করতে চান?')) {
+                    const dataArr = getLocalData();
+                    if (index >= 0 && index < dataArr.length) {
+                        dataArr.splice(index, 1);
+                        setLocalData(dataArr);
+                        renderTable();
+                        if (isFirebaseReady) pushToFirebase(dataArr);
+                    }
+                }
+            });
+        });
+    }
+
+    // ============================================================
+    // 5. COPY
+    // ============================================================
+    window.copyCell = function(element) {
+        if (element.getAttribute('data-copying') === 'true') return;
+        const text = element.getAttribute('data-copy') || element.innerText;
+        if (!text || text === '—') return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => showCopyFeedback(element, text))
+            .catch(() => fallbackCopy(text, element));
+        } else {
+            fallbackCopy(text, element);
+        }
+    };
+
+    function fallbackCopy(text, element) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        ta.style.top = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+            if (document.execCommand('copy')) showCopyFeedback(element, text);
+            else alert('কপি করা সম্ভব হয়নি!');
+        } catch(_) { alert('কপি করা সম্ভব হয়নি!'); }
+        document.body.removeChild(ta);
+    }
+
+    function showCopyFeedback(element, originalText) {
+        if (element.getAttribute('data-copying') === 'true') return;
+        element.setAttribute('data-copying', 'true');
+        const oldText = element.innerText;
+        element.innerText = '✅ Copied!';
+        setTimeout(() => {
+            element.innerText = oldText;
+            element.removeAttribute('data-copying');
+        }, 800);
+    }
+
+    // ============================================================
+    // 6. DRAFTS
+    // ============================================================
+    function saveDraft() {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({
+            subject: subjectInput.value,
+            username: usernameInput.value,
+            password: passwordInput.value,
+            authCode: authCodeInput.value
+        }));
+    }
+
+    function loadDrafts() {
+        try {
+            const raw = localStorage.getItem(DRAFT_KEY);
+            if (raw) {
+                const d = JSON.parse(raw);
+                if (d.subject !== undefined) subjectInput.value = d.subject;
+                if (d.username !== undefined) usernameInput.value = d.username;
+                if (d.password !== undefined) passwordInput.value = d.password;
+                if (d.authCode !== undefined) authCodeInput.value = d.authCode;
+            }
+        } catch(_) {}
+    }
+
+    function clearDrafts() { localStorage.removeItem(DRAFT_KEY); }
+
+    // ============================================================
+    // 7. ADD DATA (with today's date) - Subject is now optional
+    // ============================================================
+    function addData() {
+        const subject = subjectInput.value.trim();
+        const username = usernameInput.value.trim();
+        const password = passwordInput.value.trim();
+        const authCode = authCodeInput.value.trim();
+
+        // শুধু Username, Password, Auth Code বাধ্যতামূলক
+        if (!username || !password || !authCode) {
+            alert('⚠️ দয়া করে User Name, Password এবং Authentication Code দিন!');
+            return;
+        }
+
+        const today = getToday();
+        const dataArr = getLocalData();
+        dataArr.push({ 
+            subject: subject || '',  // খালি থাকলে ফাঁকা স্ট্রিং সেভ হবে
+            username, 
+            password, 
+            authCode,
+            date: today 
+        });
+        setLocalData(dataArr);
+
+        subjectInput.value = '';
+        usernameInput.value = '';
+        passwordInput.value = '';
+        authCodeInput.value = '';
+        clearDrafts();
+
+        if (isFirebaseReady) pushToFirebase(dataArr);
+        renderTable();
+        
+        filterDateInput.value = today;
+        renderTable();
+    }
+
+    // ============================================================
+    // 8. FIREBASE
+    // ============================================================
+    function pushToFirebase(dataArray) {
+        if (!isFirebaseReady || !database) return;
+        database.ref('sheetData').set(dataArray)
+            .then(() => {
+                syncStatus.textContent = '✅ Synced';
+                syncStatus.style.color = '#8bb8f0';
+            })
+            .catch(err => {
+                console.warn('Firebase set error:', err);
+                syncStatus.textContent = '⚠️ Sync failed';
+                syncStatus.style.color = '#cf6679';
+            });
+    }
+
+    function pullFromFirebase() {
+        if (!isFirebaseReady || !database) {
+            syncStatus.textContent = '⛔ Firebase not configured';
+            syncStatus.style.color = '#cf6679';
+            return;
+        }
+        syncStatus.textContent = '⏳ Syncing...';
+        syncStatus.style.color = '#f0c040';
+
+        database.ref('sheetData').once('value')
+            .then(snapshot => {
+                const val = snapshot.val();
+                if (val && Array.isArray(val) && val.length > 0) {
+                    setLocalData(val);
+                    renderTable();
+                    syncStatus.textContent = '✅ Synced from cloud';
+                    syncStatus.style.color = '#8bb8f0';
+                } else {
+                    const local = getLocalData();
+                    if (local.length > 0) {
+                        pushToFirebase(local);
+                        syncStatus.textContent = '📤 Pushed to cloud';
+                        syncStatus.style.color = '#8bb8f0';
+                    } else {
+                        syncStatus.textContent = '☁️ Cloud is empty';
+                        syncStatus.style.color = '#aaa';
+                    }
+                }
+            })
+            .catch(err => {
+                console.warn('Firebase pull error:', err);
+                syncStatus.textContent = '⚠️ Sync error';
+                syncStatus.style.color = '#cf6679';
+            });
+    }
+
+    // ============================================================
+    // 9. EXPORT ALL
+    // ============================================================
+    function exportAll() {
+        const data = getLocalData();
+        if (data.length === 0) {
+            alert('📭 এক্সপোর্ট করার মতো কোনো ডাটা নেই!');
+            return;
+        }
+        const formatted = data.map((item, idx) => ({
+            'SL': idx + 1,
+            'Date': item.date || getToday(),
+            'Subject/Buyer': item.subject || '',
+            'User Name': item.username || '',
+            'Password': item.password || '',
+            'Authentication Code': item.authCode || ''
+        }));
+        downloadExcel(formatted, 'All_Data_Sheet.xlsx');
+    }
+
+    // ============================================================
+    // 10. EXPORT BY DATE (GROUP)
+    // ============================================================
+    function exportByDate() {
+        const data = getLocalData();
+        if (data.length === 0) {
+            alert('📭 কোনো ডাটা নেই!');
+            return;
+        }
+
+        const groups = {};
+        data.forEach(item => {
+            const date = item.date || getToday();
+            if (!groups[date]) groups[date] = [];
+            groups[date].push(item);
+        });
+
+        const dates = Object.keys(groups).sort();
+        if (dates.length === 0) {
+            alert('📭 কোনো ডাটা নেই!');
+            return;
+        }
+
+        const dateList = dates.map((d, i) => `${i+1}. ${d} (${groups[d].length} items)`).join('\n');
+        const choice = prompt(`📅 কোন তারিখের ডাটা এক্সপোর্ট করবেন?\n${dateList}\n\n"all" লিখলে সব ডাউনলোড হবে।`, "all");
+        
+        if (choice === null) return;
+        
+        let selectedDate = choice.trim();
+        let exportData = [];
+
+        if (selectedDate.toLowerCase() === 'all') {
+            const allFormatted = data.map((item, idx) => ({
+                'SL': idx + 1,
+                'Date': item.date || getToday(),
+                'Subject/Buyer': item.subject || '',
+                'User Name': item.username || '',
+                'Password': item.password || '',
+                'Authentication Code': item.authCode || ''
+            }));
+            downloadExcel(allFormatted, 'All_Data_Grouped.xlsx');
+            return;
+        }
+
+        const matchedDate = dates.find(d => d === selectedDate);
+        if (!matchedDate) {
+            alert('❌ ভুল তারিখ! ঠিকমত লিখুন।');
+            return;
+        }
+
+        const groupData = groups[matchedDate];
+        const formatted = groupData.map((item, idx) => ({
+            'SL': idx + 1,
+            'Date': matchedDate,
+            'Subject/Buyer': item.subject || '',
+            'User Name': item.username || '',
+            'Password': item.password || '',
+            'Authentication Code': item.authCode || ''
+        }));
+        downloadExcel(formatted, `Data_${matchedDate}.xlsx`);
+    }
+
+    // ============================================================
+    // 11. DOWNLOAD EXCEL HELPER
+    // ============================================================
+    function downloadExcel(jsonData, fileName) {
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.json_to_sheet(jsonData);
+        XLSX.utils.book_append_sheet(wb, ws, 'DataSheet');
+        const base64 = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
+        const mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+        const byteChars = atob(base64);
+        const byteNums = new Uint8Array(byteChars.length);
+        for (let i = 0; i < byteChars.length; i++) {
+            byteNums[i] = byteChars.charCodeAt(i);
+        }
+        const file = new File([byteNums], fileName, { type: mimeType });
+
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: fileName })
+                .catch(err => { if (err.name !== 'AbortError') fallbackDownload(base64, fileName, mimeType); });
+            return;
+        }
+        fallbackDownload(base64, fileName, mimeType);
+    }
+
+    function fallbackDownload(base64, fileName, mimeType) {
+        const link = document.createElement('a');
+        link.href = 'data:' + mimeType + ';base64,' + base64;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        setTimeout(() => document.body.removeChild(link), 200);
+    }
+
+    // ============================================================
+    // 12. EVENT LISTENERS
+    // ============================================================
+    subjectInput.addEventListener('input', saveDraft);
+    usernameInput.addEventListener('input', saveDraft);
+    passwordInput.addEventListener('input', saveDraft);
+    authCodeInput.addEventListener('input', saveDraft);
+
+    addBtn.addEventListener('click', addData);
+    exportBtn.addEventListener('click', exportAll);
+    exportGroupBtn.addEventListener('click', exportByDate);
+    syncBtn.addEventListener('click', pullFromFirebase);
+
+    filterDateInput.addEventListener('change', renderTable);
+    clearFilterBtn.addEventListener('click', function() {
+        filterDateInput.value = '';
+        renderTable();
+    });
+
+    document.querySelectorAll('input').forEach(inp => {
+        inp.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addData();
+            }
+        });
+    });
+
+    // ============================================================
+    // 13. INIT
+    // ============================================================
+    loadDrafts();
+    todayBadge.textContent = '📅 ' + getToday();
+    filterDateInput.value = getToday();
+
+    if (isFirebaseReady) {
+        syncStatus.textContent = '⏳ Connecting...';
+        database.ref('sheetData').once('value')
+            .then(snapshot => {
+                const val = snapshot.val();
+                if (val && Array.isArray(val) && val.length > 0) {
+                    setLocalData(val);
+                    syncStatus.textContent = '✅ Cloud loaded';
+                    syncStatus.style.color = '#8bb8f0';
+                } else {
+                    const local = getLocalData();
+                    if (local.length > 0) pushToFirebase(local);
+                    syncStatus.textContent = '☁️ Ready';
+                    syncStatus.style.color = '#aaa';
+                }
+                renderTable();
+            })
+            .catch(err => {
+                console.warn('Firebase load error:', err);
+                syncStatus.textContent = '⚠️ Offline mode';
+                syncStatus.style.color = '#cf6679';
+                renderTable();
+            });
+    } else {
+        syncStatus.textContent = '🔴 Offline';
+        syncStatus.style.color = '#cf6679';
+        renderTable();
+    }
+
+    if (isFirebaseReady) {
+        setInterval(pullFromFirebase, 60000);
+    }
+
+    window.addEventListener('beforeunload', function() {
+        if (subjectInput.value || usernameInput.value || passwordInput.value || authCodeInput.value) {
+            saveDraft();
+        } else {
+            clearDrafts();
+        }
+    });
+
+})();
+</script>
+</body>
+</html>
